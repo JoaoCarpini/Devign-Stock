@@ -99,5 +99,5 @@ O Devign Stock nasceu com o objetivo de criar um sistema de estoque moderno, off
 
 ## 👨‍💻 Autor
 
-Desenvolvido por João Pedro
+Desenvolvido por João Pedro Carpini
 🚀 Devign Studio
