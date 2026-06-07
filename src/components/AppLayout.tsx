@@ -1,9 +1,10 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Package, History, Database } from "lucide-react";
-import logo from "@/assets/icon.png";
+import { Package, History, Database, BarChart3 } from "lucide-react";
+import logo from "@/assets/verallia-logo.png";
 
 const navItems = [
-  { to: "/", label: "Produtos", icon: Package, end: true },
+  { to: "/", label: "Notas fiscais", icon: Package, end: true },
+  { to: "/mensal", label: "Resumo mensal", icon: BarChart3 },
   { to: "/historico", label: "Historico", icon: History },
   { to: "/backup", label: "Backup", icon: Database },
 ];
@@ -12,18 +13,16 @@ export default function AppLayout() {
   return (
     <div className="flex min-h-screen w-full bg-background">
       <aside className="w-60 shrink-0 border-r bg-sidebar flex flex-col">
-        <div className="px-6 py-6 border-b">
-          <div className="flex items-center gap-2">
-            <div className="w-14 h-14 rounded-lg overflow-hidden shrink-0">
-              <img
-                src={logo}
-                alt="Logo"
-                className="w-14 h-14 object-contain"
-              />
-            </div>
-            <div>
-              <p className="font-semibold leading-tight">Devign Stock</p>
-              <p className="text-xs text-muted-foreground">Controle de Estoque</p>
+        <div className="px-5 py-6 border-b">
+          <div className="space-y-3">
+            <img
+              src={logo}
+              alt="Verallia"
+              className="h-14 w-full object-contain object-left"
+            />
+            <div className="pl-1">
+              <p className="text-sm font-semibold leading-tight">Controle de NF</p>
+              <p className="text-xs text-muted-foreground">Notas fiscais e valores mensais</p>
             </div>
           </div>
         </div>

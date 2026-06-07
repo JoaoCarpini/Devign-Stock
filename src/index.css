@@ -4,28 +4,28 @@
 
 @layer base {
   :root {
-    --background: 270 40% 99%;
-    --foreground: 270 20% 15%;
+    --background: 176 34% 98%;
+    --foreground: 176 42% 13%;
 
     --card: 0 0% 100%;
-    --card-foreground: 270 20% 15%;
+    --card-foreground: 176 42% 13%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 270 20% 15%;
+    --popover-foreground: 176 42% 13%;
 
-    --primary: 265 75% 55%;
+    --primary: 176 55% 26%;
     --primary-foreground: 0 0% 100%;
-    --primary-soft: 265 80% 96%;
-    --primary-hover: 265 75% 48%;
+    --primary-soft: 178 45% 89%;
+    --primary-hover: 176 58% 20%;
 
-    --secondary: 265 40% 96%;
-    --secondary-foreground: 265 60% 30%;
+    --secondary: 178 40% 92%;
+    --secondary-foreground: 176 50% 20%;
 
-    --muted: 270 20% 96%;
-    --muted-foreground: 270 10% 45%;
+    --muted: 174 24% 94%;
+    --muted-foreground: 176 14% 42%;
 
-    --accent: 265 80% 96%;
-    --accent-foreground: 265 75% 40%;
+    --accent: 178 52% 86%;
+    --accent-foreground: 176 56% 22%;
 
     --success: 145 65% 42%;
     --success-foreground: 0 0% 100%;
@@ -42,34 +42,34 @@
     --destructive: 0 75% 55%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 270 25% 92%;
-    --input: 270 25% 92%;
-    --ring: 265 75% 55%;
+    --border: 176 30% 86%;
+    --input: 176 30% 86%;
+    --ring: 176 55% 26%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 270 20% 25%;
-    --sidebar-primary: 265 75% 55%;
+    --sidebar-foreground: 176 36% 18%;
+    --sidebar-primary: 176 55% 26%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 265 80% 96%;
-    --sidebar-accent-foreground: 265 75% 40%;
-    --sidebar-border: 270 25% 92%;
-    --sidebar-ring: 265 75% 55%;
+    --sidebar-accent: 178 45% 89%;
+    --sidebar-accent-foreground: 176 56% 22%;
+    --sidebar-border: 176 30% 86%;
+    --sidebar-ring: 176 55% 26%;
 
-    --shadow-soft: 0 4px 20px -8px hsl(265 75% 55% / 0.15);
+    --shadow-soft: 0 10px 28px -18px hsl(176 55% 20% / 0.38);
   }
 
   .dark {
-    --background: 270 20% 8%;
-    --foreground: 270 10% 95%;
-    --card: 270 20% 10%;
-    --card-foreground: 270 10% 95%;
-    --primary: 265 80% 65%;
-    --primary-foreground: 270 20% 8%;
-    --border: 270 20% 18%;
-    --input: 270 20% 18%;
-    --ring: 265 80% 65%;
+    --background: 176 32% 8%;
+    --foreground: 176 26% 94%;
+    --card: 176 30% 10%;
+    --card-foreground: 176 26% 94%;
+    --primary: 178 44% 76%;
+    --primary-foreground: 176 42% 10%;
+    --border: 176 24% 18%;
+    --input: 176 24% 18%;
+    --ring: 178 44% 76%;
   }
 }
 

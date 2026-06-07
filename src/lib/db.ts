@@ -22,6 +22,13 @@ export type Movement = {
   date: string;
 };
 
+export type Invoice = {
+  id: string;
+  number: string;
+  date: string;
+  total: number;
+};
+
 type ProductRow = {
   id: string;
   name: string;
@@ -40,6 +47,13 @@ type MovementRow = {
   date: string;
 };
 
+type InvoiceRow = {
+  id: string;
+  invoice_number: string;
+  date: string;
+  total: number;
+};
+
 type TableColumn = {
   name: string;
 };
@@ -47,6 +61,7 @@ type TableColumn = {
 type BackupData = {
   products: Product[];
   movements: Movement[];
+  invoices: Invoice[];
 };
 
 const DB_FILE_NAME = "estoque.db";
@@ -56,6 +71,40 @@ let db: Database | null = null;
 
 function notifyChanged() {
   window.dispatchEvent(new CustomEvent("estoque:changed"));
+}
+
+const INVOICE_STORAGE_KEY = "nf_invoices";
+
+function isTauriAvailable() {
+  return (
+    typeof window !== "undefined" &&
+    typeof (window as any).__TAURI_INVOKE__ === "function"
+  );
+}
+
+function readLocalInvoices(): Invoice[] {
+  if (typeof window === "undefined") return [];
+
+  try {
+    const raw = window.localStorage.getItem(INVOICE_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed.map((item) => ({
+      id: typeof item.id === "string" ? item.id : crypto.randomUUID(),
+      number: typeof item.number === "string" ? item.number : "",
+      date: typeof item.date === "string" ? item.date : new Date().toISOString(),
+      total: typeof item.total === "number" ? item.total : Number(item.total) || 0,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalInvoices(invoices: Invoice[]) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(INVOICE_STORAGE_KEY, JSON.stringify(invoices));
 }
 
 function assertProduct(value: unknown): Product {
@@ -104,6 +153,26 @@ function assertMovement(value: unknown): Movement {
   };
 }
 
+function assertInvoice(value: unknown): Invoice {
+  const invoice = value as Invoice;
+  if (
+    !invoice ||
+    typeof invoice.id !== "string" ||
+    typeof invoice.number !== "string" ||
+    typeof invoice.date !== "string" ||
+    typeof invoice.total !== "number"
+  ) {
+    throw new Error("Nota fiscal invalida no arquivo de backup");
+  }
+
+  return {
+    id: invoice.id,
+    number: invoice.number,
+    date: invoice.date,
+    total: invoice.total,
+  };
+}
+
 async function hasColumn(database: Database, table: string, column: string) {
   const columns = await database.select<TableColumn[]>(`PRAGMA table_info(${table})`);
   return columns.some((item) => item.name === column);
@@ -148,12 +217,23 @@ async function initSchema(database: Database) {
     )`
   );
 
+  await database.execute(
+    `CREATE TABLE IF NOT EXISTS invoices (
+      id TEXT PRIMARY KEY,
+      invoice_number TEXT NOT NULL,
+      date TEXT NOT NULL,
+      total REAL NOT NULL
+    )`
+  );
+
   await renameColumnIfNeeded(database, "products", "minStock", "min_stock");
   await renameColumnIfNeeded(database, "movements", "productId", "product_id");
   await renameColumnIfNeeded(database, "movements", "productName", "product_name");
 
   const movementColumns = await database.select<TableColumn[]>("PRAGMA table_info(movements)");
+  const invoiceColumns = await database.select<TableColumn[]>("PRAGMA table_info(invoices)");
   console.log("[db:initSchema] colunas movements:", movementColumns.map((column) => column.name));
+  console.log("[db:initSchema] colunas invoices:", invoiceColumns.map((column) => column.name));
 }
 
 export async function getDb() {
@@ -321,6 +401,48 @@ export async function deleteProduct(id: string): Promise<void> {
   notifyChanged();
 }
 
+export async function createInvoice(invoice: Omit<Invoice, "id">): Promise<Invoice> {
+  if (!isTauriAvailable()) {
+    const id = crypto.randomUUID();
+    const created: Invoice = { id, ...invoice };
+    const invoices = readLocalInvoices();
+    invoices.unshift(created);
+    writeLocalInvoices(invoices);
+    notifyChanged();
+    return created;
+  }
+
+  const database = await getDb();
+  const id = crypto.randomUUID();
+
+  await database.execute(
+    "INSERT INTO invoices (id, invoice_number, date, total) VALUES (?, ?, ?, ?)",
+    [id, invoice.number, invoice.date, invoice.total]
+  );
+
+  const created = { id, ...invoice };
+  notifyChanged();
+  return created;
+}
+
+export async function getInvoices(): Promise<Invoice[]> {
+  if (!isTauriAvailable()) {
+    return readLocalInvoices().sort((a, b) => b.date.localeCompare(a.date));
+  }
+
+  const database = await getDb();
+  const rows = await database.select<InvoiceRow[]>(
+    "SELECT id, invoice_number, date, total FROM invoices ORDER BY date DESC"
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    number: row.invoice_number,
+    date: row.date,
+    total: row.total,
+  }));
+}
+
 export async function addMovement(
   movement: Omit<Movement, "id" | "productName" | "date">
 ): Promise<Movement> {
@@ -449,6 +571,7 @@ export async function exportBackup() {
       exportedAt: new Date().toISOString(),
       products: await getProducts(),
       movements: await getMovements(),
+      invoices: await getInvoices(),
     },
     null,
     2
@@ -457,12 +580,17 @@ export async function exportBackup() {
 
 export async function importBackup(json: string): Promise<void> {
   const parsed = JSON.parse(json) as BackupData;
-  if (!Array.isArray(parsed.products) || !Array.isArray(parsed.movements)) {
+  if (
+    !Array.isArray(parsed.products) ||
+    !Array.isArray(parsed.movements) ||
+    !Array.isArray(parsed.invoices)
+  ) {
     throw new Error("Arquivo invalido");
   }
 
   const products = parsed.products.map(assertProduct);
   const movements = parsed.movements.map(assertMovement);
+  const invoices = parsed.invoices.map(assertInvoice);
   const database = await getDb();
 
   await database.execute("BEGIN TRANSACTION");
@@ -489,6 +617,14 @@ export async function importBackup(json: string): Promise<void> {
           movement.note ?? null,
           movement.date,
         ]
+      );
+    }
+
+    await database.execute("DELETE FROM invoices");
+    for (const invoice of invoices) {
+      await database.execute(
+        "INSERT INTO invoices (id, invoice_number, date, total) VALUES (?, ?, ?, ?)",
+        [invoice.id, invoice.number, invoice.date, invoice.total]
       );
     }
 

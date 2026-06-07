@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carregar Dados de Teste</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 { color: #333; }
+        button {
+            background: #7c3aed;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        button:hover { background: #6d28d9; }
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            font-weight: bold;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+        .info {
+            background: #dbeafe;
+            color: #1e40af;
+            margin: 15px 0;
+        }
+        pre {
+            background: #f3f4f6;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            max-height: 200px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗄️ Carregar Dados de Teste</h1>
+        
+        <div class="info">
+            <p>Esta página irá adicionar <strong>20 notas fiscais</strong> ao localStorage do navegador.</p>
+            <p>Os dados serão salvos localmente no seu computador.</p>
+        </div>
+
+        <button onclick="loadTestData()">✅ Carregar 20 Notas Fiscais</button>
+        <button onclick="clearData()" style="background: #dc2626; margin-left: 10px;">🗑️ Limpar Dados</button>
+        <button onclick="viewData()" style="background: #0891b2; margin-left: 10px;">👁️ Ver Dados</button>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        const invoices = [
+            // Janeiro 2026
+            { number: "2600001", date: "2026-01-05T10:30:00.000Z", total: 1250.50 },
+            { number: "2600002", date: "2026-01-12T14:15:00.000Z", total: 3780.00 },
+            { number: "2600003", date: "2026-01-20T09:45:00.000Z", total: 890.75 },
+            { number: "2600004", date: "2026-01-28T16:20:00.000Z", total: 2150.25 },
+            // Fevereiro 2026
+            { number: "2600005", date: "2026-02-03T11:00:00.000Z", total: 1560.00 },
+            { number: "2600006", date: "2026-02-10T13:30:00.000Z", total: 4200.50 },
+            { number: "2600007", date: "2026-02-18T15:45:00.000Z", total: 780.99 },
+            { number: "2600008", date: "2026-02-25T10:15:00.000Z", total: 3340.75 },
+            // Março 2026
+            { number: "2600009", date: "2026-03-05T09:20:00.000Z", total: 2890.00 },
+            { number: "2600010", date: "2026-03-12T14:50:00.000Z", total: 5120.50 },
+            { number: "2600011", date: "2026-03-22T11:30:00.000Z", total: 1450.25 },
+            { number: "2600012", date: "2026-03-29T16:00:00.000Z", total: 3670.00 },
+            // Abril 2026
+            { number: "2600013", date: "2026-04-08T10:45:00.000Z", total: 2200.75 },
+            { number: "2600014", date: "2026-04-15T13:15:00.000Z", total: 4890.50 },
+            { number: "2600015", date: "2026-04-23T15:30:00.000Z", total: 1680.00 },
+            // Maio 2026
+            { number: "2600016", date: "2026-05-06T11:20:00.000Z", total: 3120.25 },
+            { number: "2600017", date: "2026-05-14T14:40:00.000Z", total: 5640.00 },
+            { number: "2600018", date: "2026-05-20T09:50:00.000Z", total: 2345.75 },
+            // Junho 2026 (atual)
+            { number: "2600019", date: "2026-06-01T10:00:00.000Z", total: 1890.50 },
+            { number: "2600020", date: "2026-06-03T15:25:00.000Z", total: 4320.00 },
+        ];
+
+        function loadTestData() {
+            try {
+                const dataWithIds = invoices.map((inv) => ({
+                    id: crypto.randomUUID(),
+                    ...inv,
+                }));
+
+                localStorage.setItem("nf_invoices", JSON.stringify(dataWithIds));
+
+                showStatus(
+                    `✅ ${dataWithIds.length} notas fiscais carregadas com sucesso!`,
+                    "success"
+                );
+            } catch (error) {
+                showStatus(`❌ Erro: ${error.message}`, "error");
+            }
+        }
+
+        function clearData() {
+            try {
+                localStorage.removeItem("nf_invoices");
+                showStatus("🗑️ Dados limpos do localStorage", "success");
+            } catch (error) {
+                showStatus(`❌ Erro: ${error.message}`, "error");
+            }
+        }
+
+        function viewData() {
+            try {
+                const data = localStorage.getItem("nf_invoices");
+                if (!data) {
+                    showStatus("📭 Nenhum dado encontrado no localStorage", "info");
+                    return;
+                }
+
+                const parsed = JSON.parse(data);
+                const status = document.getElementById("status");
+                status.innerHTML = `<div class="info"><strong>📋 ${parsed.length} notas fiscais</strong><pre>${JSON.stringify(parsed, null, 2).slice(0, 500)}...</pre></div>`;
+            } catch (error) {
+                showStatus(`❌ Erro: ${error.message}`, "error");
+            }
+        }
+
+        function showStatus(message, type) {
+            const status = document.getElementById("status");
+            status.className = `status ${type}`;
+            status.textContent = message;
+        }
+    </script>
+</body>
+</html>

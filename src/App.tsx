@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import AppLayout from "./components/AppLayout";
 import Index from "./pages/Index";
+import Monthly from "./pages/Monthly";
 import Historico from "./pages/Historico";
 import Backup from "./pages/Backup";
 import NotFound from "./pages/NotFound";
@@ -20,6 +21,7 @@ const App = () => (
         <Routes>
           <Route element={<AppLayout />}>
             <Route path="/" element={<Index />} />
+            <Route path="/mensal" element={<Monthly />} />
             <Route path="/historico" element={<Historico />} />
             <Route path="/backup" element={<Backup />} />
           </Route>

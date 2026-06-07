@@ -3,12 +3,20 @@ pub fn run() {
   let sql_plugin = tauri_plugin_sql::Builder::new()
     .add_migrations(
       "sqlite:./estoque.db",
-      vec![tauri_plugin_sql::Migration {
-        version: 1,
-        description: "create estoque tables",
-        sql: include_str!("../sql/init.sql"),
-        kind: tauri_plugin_sql::MigrationKind::Up,
-      }],
+      vec![
+        tauri_plugin_sql::Migration {
+          version: 1,
+          description: "create estoque tables",
+          sql: include_str!("../sql/init.sql"),
+          kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+        tauri_plugin_sql::Migration {
+          version: 2,
+          description: "create invoices table",
+          sql: include_str!("../sql/invoices.sql"),
+          kind: tauri_plugin_sql::MigrationKind::Up,
+        },
+      ],
     )
     .build();
 

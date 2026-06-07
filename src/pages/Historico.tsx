@@ -1,148 +1,198 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CalendarDays, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  getMovements,
-  getProducts,
-  type Movement,
-  type MovementType,
-  type Product,
-} from "@/lib/db";
-import { ArrowDownToLine, ArrowUpFromLine, Settings2, History as HistoryIcon } from "lucide-react";
+import { getInvoices, type Invoice } from "@/lib/db";
 
-type Period = "all" | "today" | "7d" | "30d";
+function formatCurrency(value: number) {
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  });
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function formatMonthLabel(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+}
 
 export default function Historico() {
-  const [movements, setMovements] = useState<Movement[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [productId, setProductId] = useState<string>("all");
-  const [type, setType] = useState<MovementType | "all">("all");
-  const [period, setPeriod] = useState<Period>("all");
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
+  const [search, setSearch] = useState("");
+  const [month, setMonth] = useState("all");
+  const [loading, setLoading] = useState(false);
 
-  const refreshMovements = useCallback(async () => {
+  const refreshInvoices = useCallback(async () => {
+    setLoading(true);
     try {
-      const [nextMovements, nextProducts] = await Promise.all([
-        getMovements(),
-        getProducts(),
-      ]);
-      console.log("[Historico] refresh executado", nextMovements);
-      console.log("[Historico] retorno getProducts:", nextProducts);
-
-      setMovements(nextMovements);
-      setProducts(nextProducts);
+      const data = await getInvoices();
+      setInvoices(data);
     } catch (error) {
-      console.error("Erro ao carregar historico:", error);
-      setMovements([]);
-      setProducts([]);
+      console.error("Erro ao carregar historico de notas fiscais:", error);
+      setInvoices([]);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    refreshMovements();
-    window.addEventListener("estoque:changed", refreshMovements);
+    refreshInvoices();
+    window.addEventListener("estoque:changed", refreshInvoices);
 
     return () => {
-      window.removeEventListener("estoque:changed", refreshMovements);
+      window.removeEventListener("estoque:changed", refreshInvoices);
     };
-  }, [refreshMovements]);
+  }, [refreshInvoices]);
 
-  const filtered = useMemo(() => {
-    const now = Date.now();
-    const periodMs: Record<Period, number> = {
-      all: Infinity,
-      today: 86400000,
-      "7d": 7 * 86400000,
-      "30d": 30 * 86400000,
-    };
+  const months = useMemo(() => {
+    const monthSet = new Set<string>();
 
-    return movements.filter((m) => {
-      if (productId !== "all" && m.productId !== productId) return false;
-      if (type !== "all" && m.type !== type) return false;
-      if (period !== "all" && now - new Date(m.date).getTime() > periodMs[period]) return false;
-      return true;
+    for (const invoice of invoices) {
+      const date = new Date(invoice.date);
+      if (Number.isNaN(date.getTime())) continue;
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+      monthSet.add(monthKey);
+    }
+
+    return [...monthSet].sort((a, b) => b.localeCompare(a));
+  }, [invoices]);
+
+  const filteredInvoices = useMemo(() => {
+    const query = search.toLowerCase().trim();
+
+    return invoices.filter((invoice) => {
+      if (month !== "all") {
+        const date = new Date(invoice.date);
+        const invoiceMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+        if (invoiceMonth !== month) return false;
+      }
+
+      if (!query) return true;
+
+      const dateText = formatDate(invoice.date);
+      const totalText = formatCurrency(invoice.total);
+      return (
+        invoice.number.toLowerCase().includes(query) ||
+        dateText.toLowerCase().includes(query) ||
+        totalText.toLowerCase().includes(query)
+      );
     });
-  }, [movements, productId, type, period]);
-  console.log("[Historico] filtros:", { productId, type, period, total: movements.length, filtrado: filtered.length });
+  }, [invoices, month, search]);
 
-  const fmt = (iso: string) => new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
-  const typeMeta = {
-    entrada: { label: "Entrada", icon: ArrowDownToLine, cls: "bg-success-soft text-success" },
-    saida: { label: "Saida", icon: ArrowUpFromLine, cls: "bg-danger-soft text-danger" },
-    ajuste: { label: "Ajuste", icon: Settings2, cls: "bg-primary-soft text-primary" },
-  } as const;
+  const totalSum = filteredInvoices.reduce((sum, invoice) => sum + invoice.total, 0);
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Historico</h1>
-        <p className="text-muted-foreground mt-1">Todas as movimentacoes do estoque</p>
+        <h1 className="text-3xl font-bold">Histórico</h1>
+        <p className="text-muted-foreground mt-1">
+          Base de pesquisa das notas fiscais registradas. Filtre por mês ou número da NF.
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Select value={productId} onValueChange={setProductId}>
-          <SelectTrigger className="h-11"><SelectValue placeholder="Produto" /></SelectTrigger>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Buscar por número, data ou valor"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="pl-10 h-12"
+          />
+        </div>
+
+        <Select value={month} onValueChange={(value) => setMonth(value)}>
+          <SelectTrigger className="h-12">
+            <span className="flex items-center gap-2">
+              <CalendarDays className="h-4 w-4 text-muted-foreground" />
+              <SelectValue placeholder="Todas os meses" />
+            </span>
+          </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todos os produtos</SelectItem>
-            {products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+            <SelectItem value="all">Todos os meses</SelectItem>
+            {months.map((monthKey) => (
+              <SelectItem key={monthKey} value={monthKey}>
+                {formatMonthLabel(monthKey)}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
-        <Select value={type} onValueChange={(value) => setType(value as MovementType | "all")}>
-          <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos os tipos</SelectItem>
-            <SelectItem value="entrada">Entradas</SelectItem>
-            <SelectItem value="saida">Saidas</SelectItem>
-            <SelectItem value="ajuste">Ajustes</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={period} onValueChange={(value) => setPeriod(value as Period)}>
-          <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todo o periodo</SelectItem>
-            <SelectItem value="today">Hoje</SelectItem>
-            <SelectItem value="7d">Ultimos 7 dias</SelectItem>
-            <SelectItem value="30d">Ultimos 30 dias</SelectItem>
-          </SelectContent>
-        </Select>
+
+        <div className="flex items-stretch">
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => {
+              setSearch("");
+              setMonth("all");
+            }}
+          >
+            Limpar filtros
+          </Button>
+        </div>
       </div>
 
-      {filtered.length === 0 ? (
+      <div className="grid gap-3 md:grid-cols-3">
+        <div className="rounded-xl border bg-card p-4 shadow-[var(--shadow-soft)]">
+          <p className="text-sm text-muted-foreground">Notas encontradas</p>
+          <p className="text-2xl font-semibold">{filteredInvoices.length}</p>
+        </div>
+        <div className="rounded-xl border bg-card p-4 shadow-[var(--shadow-soft)] md:col-span-2">
+          <p className="text-sm text-muted-foreground">Total filtrado</p>
+          <p className="text-2xl font-semibold tabular-nums">{formatCurrency(totalSum)}</p>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="bg-card border rounded-xl p-12 text-center">Carregando histórico...</div>
+      ) : filteredInvoices.length === 0 ? (
         <div className="bg-card border rounded-xl p-12 text-center">
-          <HistoryIcon className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
-          <p className="font-medium">Nenhuma movimentacao encontrada</p>
+          <AlertTriangle className="h-12 w-12 mx-auto text-muted-foreground mb-3" />
+          <p className="font-medium">
+            {invoices.length === 0
+              ? "Nenhuma nota fiscal registrada ainda"
+              : "Nenhuma nota fiscal encontrada para sua pesquisa"}
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            {invoices.length === 0
+              ? "Cadastre notas fiscais para começar a pesquisar o histórico."
+              : "Tente outro termo ou selecione outro mês."}
+          </p>
         </div>
       ) : (
         <div className="bg-card border rounded-xl overflow-hidden shadow-[var(--shadow-soft)]">
-          <ul className="divide-y">
-            {filtered.map((m) => {
-              const meta = typeMeta[m.type];
-              const Icon = meta.icon;
-              return (
-                <li key={m.id} className="px-4 py-3 flex items-center gap-4 hover:bg-muted/20">
-                  <div className={`h-10 w-10 rounded-full flex items-center justify-center ${meta.cls}`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium truncate">{m.productName}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {meta.label} - {fmt(m.date)}{m.note ? ` - ${m.note}` : ""}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className="font-semibold tabular-nums">
-                      {m.type === "entrada" ? "+" : m.type === "saida" ? "-" : "="}{m.quantity}
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/40">
+              <tr>
+                <th className="px-4 py-3 font-medium">Nº NF</th>
+                <th className="px-4 py-3 font-medium">Data</th>
+                <th className="px-4 py-3 text-right font-medium">Valor total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredInvoices.map((invoice) => (
+                <tr key={invoice.id} className="border-t hover:bg-muted/20 transition-colors">
+                  <td className="px-4 py-3 font-medium">{invoice.number}</td>
+                  <td className="px-4 py-3 text-muted-foreground">{formatDate(invoice.date)}</td>
+                  <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                    {formatCurrency(invoice.total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
